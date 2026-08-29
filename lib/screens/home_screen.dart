@@ -7,6 +7,7 @@ import 'clientes_screen.dart';
 import 'leads_screen.dart';
 import 'visitas_screen.dart';
 import 'propostas_screen.dart';
+import 'anamneses_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -32,7 +33,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final leadsStats = await DatabaseService.instance.getLeadsStats();
     final visitasCount = await DatabaseService.instance.getVisitasCount();
     final propostasCount = await DatabaseService.instance.getPropostasCount();
-    
+    final anamnesesCount = await DatabaseService.instance.getAnamnesesCount();
+
     setState(() {
       _stats = {
         'total_clientes': clientesStats['total']!,
@@ -43,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'leads_ganhos': leadsStats['ganhos']!,
         'total_visitas': visitasCount,
         'total_propostas': propostasCount,
+        'total_anamneses': anamnesesCount,
       };
       _isLoading = false;
     });
@@ -201,6 +204,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             MaterialPageRoute(builder: (_) => const PropostasScreen()),
                           ).then((_) => _loadDashboardData()),
                         ),
+                        _buildMenuCard(
+                          context,
+                          title: 'Anamnese',
+                          icon: Icons.assignment,
+                          color: Colors.teal,
+                          count: _stats['total_anamneses'] ?? 0,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const AnamnesesScreen()),
+                          ).then((_) => _loadDashboardData()),
+                        ),
                       ],
                     ),
                   ],
@@ -228,6 +242,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _buildStatCard('Leads', _stats['total_leads'] ?? 0, Icons.star, Colors.orange),
         _buildStatCard('Visitas', _stats['total_visitas'] ?? 0, Icons.location_on, Colors.red),
         _buildStatCard('Propostas', _stats['total_propostas'] ?? 0, Icons.description, Colors.purple),
+        _buildStatCard('Anamnese', _stats['total_anamneses'] ?? 0, Icons.assignment, Colors.teal),
       ],
     );
   }

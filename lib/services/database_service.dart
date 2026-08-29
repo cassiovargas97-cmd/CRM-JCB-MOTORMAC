@@ -4,6 +4,7 @@ import '../models/cliente.dart';
 import '../models/visita.dart';
 import '../models/lead.dart';
 import '../models/proposta.dart';
+import '../models/anamnese.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._init();
@@ -104,6 +105,110 @@ class DatabaseService {
         FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE CASCADE
       )
     ''');
+
+    // Tabela Perguntas de Anamnese (formulário dinâmico)
+    await db.execute('''
+      CREATE TABLE anamnese_perguntas (
+        id $idType,
+        titulo $textType,
+        tipo $textType,
+        opcoes TEXT,
+        obrigatoria $intType,
+        ativa $intType,
+        ordem $intType,
+        created_at $textType
+      )
+    ''');
+
+    // Tabela Anamneses preenchidas pelos clientes
+    await db.execute('''
+      CREATE TABLE anamneses (
+        id $idType,
+        cliente_id INTEGER,
+        nome_cliente $textType,
+        telefone_cliente TEXT,
+        respostas $textType,
+        data_preenchimento $textType,
+        FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE SET NULL
+      )
+    ''');
+
+    await _seedPerguntasAnamnese(db);
+  }
+
+  Future _seedPerguntasAnamnese(Database db) async {
+    final perguntasPadrao = [
+      PerguntaAnamnese(
+        titulo: 'Nome completo',
+        tipo: TipoPerguntaAnamnese.texto,
+        obrigatoria: true,
+        ordem: 0,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Data de nascimento',
+        tipo: TipoPerguntaAnamnese.data,
+        obrigatoria: true,
+        ordem: 1,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Telefone',
+        tipo: TipoPerguntaAnamnese.texto,
+        obrigatoria: true,
+        ordem: 2,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Possui alguma alergia?',
+        tipo: TipoPerguntaAnamnese.simNao,
+        obrigatoria: true,
+        ordem: 3,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Qual(is) alergia(s)?',
+        tipo: TipoPerguntaAnamnese.texto,
+        obrigatoria: false,
+        ordem: 4,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Faz uso de algum medicamento?',
+        tipo: TipoPerguntaAnamnese.simNao,
+        obrigatoria: true,
+        ordem: 5,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Quais medicamentos?',
+        tipo: TipoPerguntaAnamnese.texto,
+        obrigatoria: false,
+        ordem: 6,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Possui alguma doença pré-existente (diabetes, hipertensão, cardiopatia)?',
+        tipo: TipoPerguntaAnamnese.simNao,
+        obrigatoria: true,
+        ordem: 7,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Está gestante ou amamentando?',
+        tipo: TipoPerguntaAnamnese.simNao,
+        obrigatoria: false,
+        ordem: 8,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Já realizou este procedimento antes?',
+        tipo: TipoPerguntaAnamnese.simNao,
+        obrigatoria: false,
+        ordem: 9,
+      ),
+      PerguntaAnamnese(
+        titulo: 'Observações adicionais',
+        tipo: TipoPerguntaAnamnese.textoLongo,
+        obrigatoria: false,
+        ordem: 10,
+      ),
+    ];
+
+    for (final pergunta in perguntasPadrao) {
+      await db.insert('anamnese_perguntas', pergunta.toMap());
+    }
   }
 
   // ==================== CRUD CLIENTES ====================
@@ -248,6 +353,93 @@ class DatabaseService {
   Future<int> deleteProposta(int id) async {
     final db = await database;
     return await db.delete('propostas', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ==================== CRUD PERGUNTAS ANAMNESE ====================
+  Future<int> createPerguntaAnamnese(PerguntaAnamnese pergunta) async {
+    final db = await database;
+    return await db.insert('anamnese_perguntas', pergunta.toMap());
+  }
+
+  Future<List<PerguntaAnamnese>> getAllPerguntasAnamnese() async {
+    final db = await database;
+    final result = await db.query('anamnese_perguntas', orderBy: 'ordem ASC');
+    return result.map((map) => PerguntaAnamnese.fromMap(map)).toList();
+  }
+
+  Future<List<PerguntaAnamnese>> getPerguntasAnamneseAtivas() async {
+    final db = await database;
+    final result = await db.query(
+      'anamnese_perguntas',
+      where: 'ativa = ?',
+      whereArgs: [1],
+      orderBy: 'ordem ASC',
+    );
+    return result.map((map) => PerguntaAnamnese.fromMap(map)).toList();
+  }
+
+  Future<int> updatePerguntaAnamnese(PerguntaAnamnese pergunta) async {
+    final db = await database;
+    return await db.update(
+      'anamnese_perguntas',
+      pergunta.toMap(),
+      where: 'id = ?',
+      whereArgs: [pergunta.id],
+    );
+  }
+
+  Future<int> deletePerguntaAnamnese(int id) async {
+    final db = await database;
+    return await db.delete('anamnese_perguntas', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> reordenarPerguntasAnamnese(List<PerguntaAnamnese> perguntas) async {
+    final db = await database;
+    final batch = db.batch();
+    for (var i = 0; i < perguntas.length; i++) {
+      batch.update(
+        'anamnese_perguntas',
+        {'ordem': i},
+        where: 'id = ?',
+        whereArgs: [perguntas[i].id],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  // ==================== CRUD ANAMNESES ====================
+  Future<int> createAnamnese(Anamnese anamnese) async {
+    final db = await database;
+    return await db.insert('anamneses', anamnese.toMap());
+  }
+
+  Future<List<Anamnese>> getAllAnamneses() async {
+    final db = await database;
+    final result = await db.query('anamneses', orderBy: 'data_preenchimento DESC');
+    return result.map((map) => Anamnese.fromMap(map)).toList();
+  }
+
+  Future<List<Anamnese>> getAnamnesesByCliente(int clienteId) async {
+    final db = await database;
+    final result = await db.query(
+      'anamneses',
+      where: 'cliente_id = ?',
+      whereArgs: [clienteId],
+      orderBy: 'data_preenchimento DESC',
+    );
+    return result.map((map) => Anamnese.fromMap(map)).toList();
+  }
+
+  Future<int> deleteAnamnese(int id) async {
+    final db = await database;
+    return await db.delete('anamneses', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> getAnamnesesCount() async {
+    final db = await database;
+    return Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM anamneses'),
+    ) ?? 0;
   }
 
   // ==================== ESTATÍSTICAS ====================

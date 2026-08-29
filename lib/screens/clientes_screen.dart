@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/cliente.dart';
 import '../services/database_service.dart';
 import 'cliente_form_screen.dart';
+import 'anamnese_preenchimento_screen.dart';
 
 class ClientesScreen extends StatefulWidget {
   const ClientesScreen({super.key});
@@ -142,6 +143,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                           ),
                           trailing: PopupMenuButton(
                             itemBuilder: (context) => [
+                              const PopupMenuItem(value: 'anamnese', child: Text('Preencher Anamnese')),
                               const PopupMenuItem(value: 'edit', child: Text('Editar')),
                               const PopupMenuItem(
                                 value: 'delete',
@@ -149,7 +151,14 @@ class _ClientesScreenState extends State<ClientesScreen> {
                               ),
                             ],
                             onSelected: (value) {
-                              if (value == 'edit') {
+                              if (value == 'anamnese') {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AnamnesePreenchimentoScreen(cliente: cliente),
+                                  ),
+                                );
+                              } else if (value == 'edit') {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
